@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Tap-to-Sync</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; text-align: center; padding: 20px; }
+        .line { padding: 10px; opacity: 0.5; font-size: 16px; transition: 0.2s; }
+        .line.active { opacity: 1; color: #ff0000; font-weight: bold; transform: scale(1.1); }
+        button { width: 100%; padding: 20px; font-size: 20px; border-radius: 15px; border: none; margin-top: 20px; cursor: pointer; }
+        #btn { background: #2ecc71; color: white; }
+        #btn.rec { background: #e74c3c; }
+        audio { width: 100%; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h2>Tap-to-Sync 🎹</h2>
+    <div id="text-area"></div>
+    <audio id="player" controls></audio>
+    <button id="btn" onclick="action()">▶ СТАРТ</button>
+
+    <script>
+        let tg = window.Telegram.WebApp;
+        tg.expand();
+        
+        const params = new URLSearchParams(window.location.search);
+        // ВАЖНО: Тут мы пока будем использовать тестовый трек, так как передать файл сложно
+        // В будущем сюда надо подставлять ссылку на файл
+        const audioUrl = params.get('audio');
+        const text = params.get('text') || "Строка 1|Строка 2|Строка 3";
+        
+        const lines = text.split('|');
+        const container = document.getElementById('text-area');
+        lines.forEach((l, i) => container.innerHTML += `<div id='l-${i}' class='line'>${l}</div>`);
+
+        const player = document.getElementById('player');
+        if(audioUrl) player.src = audioUrl;
+        
+        let idx = 0;
+        let timings = [];
+        let recording = false;
+        const btn = document.getElementById('btn');
+
+        function action() {
+            if(!recording) {
+                recording = true;
+                player.play();
+                btn.innerText = "👇 ЖМИ ТУТ";
+                btn.className = "rec";
+                highlight(0);
+                timings.push(0);
+            } else {
+                timings.push(player.currentTime);
+                idx++;
+                if(idx < lines.length) highlight(idx);
+                else finish();
+            }
+        }
+
+        function highlight(i) {
+            document.querySelectorAll('.line').forEach(e => e.className='line');
+            if(document.getElementById('l-'+i)) document.getElementById('l-'+i).className='line active';
+        }
+
+        function finish() {
+            player.pause();
+            btn.innerText = "✅ ГОТОВО";
+            tg.sendData(JSON.stringify({timings, lines}));
+        }
+    </script>
+</body>
+</html>
